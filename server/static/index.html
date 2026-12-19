@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Office Tracker Admin</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar" id="topbar" hidden>
+    <a class="brand" href="#/dashboard">Office Tracker</a>
+    <nav class="nav" id="nav">
+      <a href="#/dashboard" data-route="dashboard">Dashboard</a>
+      <a href="#/reports" data-route="reports">Reports</a>
+      <a href="#/devices" data-route="devices">Devices <span class="pill" id="pending-badge" hidden></span></a>
+      <a href="#/settings" data-route="settings">Settings</a>
+      <a href="#/account" data-route="account">Account</a>
+    </nav>
+    <button class="btn ghost small" id="logout-btn" type="button">Log out</button>
+  </header>
+  <main id="app" class="container" aria-live="polite"></main>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

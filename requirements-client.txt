@@ -1,0 +1,4 @@
+# Employee client (client_app.py) and its Windows build
+pynput>=1.7
+Pillow>=10
+pyinstaller>=6

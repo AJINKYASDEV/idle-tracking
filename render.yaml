@@ -1,0 +1,47 @@
+# Render Blueprint for the new Office Tracker web service.
+# This creates a NEW service; the old relay (communication_server.py) is a
+# separate, dashboard-configured service and is not touched by this file.
+#
+# MySQL is not provided by Render — point the DB_* variables at your MySQL
+# host (e.g. Aiven, Railway, or your own server). Values marked sync: false
+# are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: office-tracker-web          # gives https://office-tracker-web.onrender.com if the name is free
+    runtime: python
+    plan: free
+    buildCommand: pip install -r server/requirements.txt
+    # Migrations run before every start; a single worker keeps the in-memory
+    # rate limiter and the retention job consistent.
+    startCommand: >-
+      alembic -c server/alembic.ini upgrade head &&
+      uvicorn server.app.main:app --host 0.0.0.0 --port $PORT --workers 1
+      --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: office_tracker
+      - key: DB_SSL
+        value: "true"
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
+      - key: SCREENSHOT_RETENTION_DAYS
+        value: "30"

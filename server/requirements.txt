@@ -1,0 +1,10 @@
+# Web server (Render installs this: pip install -r server/requirements.txt)
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+sqlalchemy>=2.0,<3
+pymysql>=1.1,<2
+cryptography>=42        # PyMySQL needs it for MySQL 8's caching_sha2_password auth and for TLS
+alembic>=1.13,<2
+argon2-cffi>=23
+cloudinary>=1.40,<2
+pillow>=10              # validates uploaded images in memory before they go to Cloudinary

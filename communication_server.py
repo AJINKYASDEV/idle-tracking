@@ -100,6 +100,8 @@ ACK_TIMEOUT_SECONDS = 10
 RATE_LIMIT_WINDOW_SECONDS = 60
 RATE_LIMIT_HEARTBEAT_MAX = 60     # per IP per window
 RATE_LIMIT_SCREENSHOT_MAX = 20    # per IP per window
+RATE_LIMIT_SYNC_MAX = 120         # per IP per window (a catch-up sync is several requests)
+MAX_REQUEST_BYTES = 16 * 1024 * 1024  # base64 screenshots exceed aiohttp's 1 MB default
 
 DEFAULT_CONFIG = {
     "idle_threshold_seconds": 300,
@@ -245,6 +247,42 @@ async def handle_screenshot(request: web.Request) -> web.Response:
         return web.json_response({"error": "admin did not acknowledge in time"}, status=504)
 
 
+async def _relay_sync_request(request: web.Request, msg_type: str) -> web.Response:
+    """Shared by the two sync routes. Unlike heartbeats there's no useful
+    fallback answer without the admin — the client keeps its data locally
+    and retries — so a missing admin is a plain 503."""
+    if not client_authorized(request):
+        return web.json_response({"error": "unauthorized"}, status=401)
+    if not STATE.check_rate_limit(f"sync:{request.remote}", RATE_LIMIT_SYNC_MAX):
+        return web.json_response({"error": "rate limited"}, status=429)
+
+    try:
+        payload = await request.json()
+    except (json.JSONDecodeError, ValueError):
+        return web.json_response({"error": "bad request"}, status=400)
+    if not payload.get("device_id"):
+        return web.json_response({"error": "device_id required"}, status=400)
+
+    payload["client_ip"] = request.remote
+    try:
+        result = await STATE.relay_to_admin(msg_type, payload, timeout=20)
+        return web.json_response(result)
+    except RuntimeError:
+        return web.json_response({"error": "admin not reachable"}, status=503)
+    except asyncio.TimeoutError:
+        return web.json_response({"error": "admin did not respond in time"}, status=504)
+
+
+async def handle_sync_status(request: web.Request) -> web.Response:
+    """Step 1 of a client sync: how far does the admin's data for this device go?"""
+    return await _relay_sync_request(request, "sync_status")
+
+
+async def handle_sync_upload(request: web.Request) -> web.Response:
+    """Step 2 of a client sync: the rows after that point."""
+    return await _relay_sync_request(request, "sync_upload")
+
+
 async def handle_get_config(request: web.Request) -> web.Response:
     if not client_authorized(request):
         return web.json_response({"error": "unauthorized"}, status=401)
@@ -301,9 +339,11 @@ async def handle_admin_ws(request: web.Request) -> web.WebSocketResponse:
 
 
 def build_app() -> web.Application:
-    app = web.Application()
+    app = web.Application(client_max_size=MAX_REQUEST_BYTES)
     app.router.add_post("/api/heartbeat", handle_heartbeat)
     app.router.add_post("/api/screenshot", handle_screenshot)
+    app.router.add_post("/api/sync/status", handle_sync_status)
+    app.router.add_post("/api/sync/upload", handle_sync_upload)
     app.router.add_get("/api/config", handle_get_config)
     app.router.add_get("/health", handle_health)
     app.router.add_get("/ws/admin", handle_admin_ws)
